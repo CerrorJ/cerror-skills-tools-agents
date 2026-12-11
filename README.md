@@ -2,8 +2,8 @@
 
 面向日常 Agent 开发和使用的个人资源目录。每项列出用途和上游来源。
 
-- [Skills](#skills) · 25 个技能和合集，涵盖需求、工程、设计和调研。
-- [Tools](#tools) · 3 个 CLI 或 MCP 工具，用于部署、网页调试和数据库接入。
+- [Skills](#skills) · 34 个技能和合集，涵盖需求、工程、设计、图表、写作和调研。
+- [Tools](#tools) · 4 个 CLI 或 MCP 工具，用于部署、网页调试、数据库接入和代码清理。
 - [Agents](#agents) · 7 个 Agent 框架、模板、协作协议和插件。
 
 ## 按场景选用
@@ -37,6 +37,9 @@
 | `improve-codebase-architecture` | 代码难理解、难测试或难改动，梳理模块边界并识别可重构的位置。 | [Matt Pocock](https://www.skills.sh/mattpocock/skills/improve-codebase-architecture) |
 | `tdd` | 功能或修复需要明确可观察行为，先写会失败的测试，再实现并重构。 | [Matt Pocock](https://www.skills.sh/mattpocock/skills/tdd) |
 | `addyosmani/agent-skills` | 想要一套覆盖需求、设计、开发、测试、审查与交付的工程技能合集。 | [Addy Osmani](https://github.com/addyosmani/agent-skills) |
+| `karpathy-guidelines` | 用作编码 Agent 的通用工作准则。动手前说明假设，优先简单实现，控制改动范围，并用可验证的目标收尾。 | [Andrej Karpathy Skills](https://github.com/multica-ai/andrej-karpathy-skills) |
+| `ponytail` | 修小问题或改老代码时，优先复用现有实现和标准库，避免为小需求新增复杂抽象。 | [Ponytail](https://github.com/DietrichGebert/ponytail) |
+| `graphify` | 把代码和文档组织成可查询的知识图谱，用于理解陌生项目和追踪组件关系。 | [Graphify](https://github.com/Graphify-Labs/graphify) |
 
 ### 前端设计与体验
 
@@ -51,6 +54,14 @@
 | `redesign-existing-projects` | 先审查现有界面，再调整布局、间距和视觉层级。原条目已并入 `design-taste-frontend`。 | [上游迁移说明](https://github.com/Leonxlnx/taste-skill#readme) |
 | `heydamir/unslop` | 页面已经能运行，希望重做其视觉层级、排版和页面细节。 | [unslop](https://github.com/heydamir/unslop) |
 | `google-labs-code/stitch-skills` | 使用 Google Stitch MCP 辅助设计，再把界面方案接到前端实现。 | [Google Labs](https://github.com/google-labs-code/stitch-skills) |
+| `impeccable` | 界面已有初稿时，用设计审查和润色工作流改善视觉层级、排版、间距与交互细节。 | [Impeccable](https://github.com/pbakaus/impeccable) |
+
+### 架构与图表表达
+
+| 名称 | 什么时候用 | 来源 |
+| --- | --- | --- |
+| `archify` | 把架构、流程、数据流或代码结构做成可交互的说明页和图表。 | [Archify](https://github.com/tt-a1i/archify) |
+| `diagram-design` | 让架构图和流程图使用一致的排版与标记，也可以把已有 Mermaid 或 draw.io 图重绘为 HTML 和 SVG。 | [Diagram Design](https://github.com/cathrynlavery/diagram-design) |
 
 ### 浏览器与调研
 
@@ -59,12 +70,20 @@
 | `agent-browser` | 操作网页、提取数据、截图，或用真实浏览器验证 Web 应用的交互。 | [Vercel Labs](https://github.com/vercel-labs/agent-browser) |
 | `mvanhorn/last30days-skill` | 关注近期热点或用户反馈，需要从多个公开平台汇总讨论和来源。 | [last30days-skill](https://github.com/mvanhorn/last30days-skill) |
 
+### 写作与信息表达
+
+| 名称 | 什么时候用 | 来源 |
+| --- | --- | --- |
+| `i-have-adhd` | 希望 Agent 先给结论或下一步行动，再用简短的编号步骤补充细节。 | [i-have-adhd](https://github.com/ayghri/i-have-adhd) |
+| `humanizer` | 编辑已有文章，删减套话、重复句式和空泛表达，让语言更自然。 | [Humanizer](https://github.com/blader/humanizer) |
+
 ### 知识管理与媒体处理
 
 | 名称 | 什么时候用 | 来源 |
 | --- | --- | --- |
 | `obsidianmd/obsidian-skills` | 整理 Obsidian 笔记，用到 Obsidian Markdown、Bases 或 JSON Canvas。 | [Obsidian](https://github.com/obsidianmd/obsidian-skills) |
 | `kajisho5/ffmpeg-skill` | 在本地做视频剪切、裁画幅、字幕、音频处理或导出。 | [FFmpeg Skill](https://github.com/kajisho5/ffmpeg-skill) |
+| `book-to-skill` | 把书籍或文档的核心框架、章节要点和术语整理成 Agent 可按需读取的技能。 | [Book to Skill](https://github.com/virgiliojr94/book-to-skill) |
 
 ### 平台集成与科研
 
@@ -81,6 +100,7 @@
 | `agents-cli` | 命令行工具 | 在 Google Cloud 上创建、评估、部署 Agent，并配置交付流程。 | [Google Agents CLI](https://github.com/google/agents-cli) |
 | `chrome-devtools-mcp` | 浏览器调试工具 | 让编码 Agent 使用 Chrome DevTools 查看控制台和网络请求、录制性能轨迹，或验证页面交互。 | [Chrome DevTools](https://github.com/ChromeDevTools/chrome-devtools-mcp) |
 | `mcp-toolbox` | 数据库 MCP 服务 | 将预先配置的数据库操作发布为 MCP 工具，供 Agent 调用。 | [MCP Toolbox for Databases](https://github.com/googleapis/mcp-toolbox) |
+| `knip` | JavaScript / TypeScript 静态分析 | 检查未使用的文件、依赖和导出，并可接入 CI。删除前核对框架约定入口、动态引用和对外导出。 | [Knip](https://github.com/webpro-nl/knip) · [使用文档](https://knip.dev/overview/getting-started) |
 
 ## Agents
 
