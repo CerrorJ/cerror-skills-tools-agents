@@ -2,7 +2,7 @@
 
 面向日常 Agent 开发和使用的个人资源目录。每项列出用途和上游来源。
 
-- [Skills](#skills) · 34 个技能和合集，涵盖需求、工程、设计、图表、写作和调研。
+- [Skills](#skills) · 38 个技能和合集，涵盖需求、工程、设计、图表、写作和调研。
 - [Tools](#tools) · 4 个 CLI 或 MCP 工具，用于部署、网页调试、数据库接入和代码清理。
 - [Agents](#agents) · 7 个 Agent 框架、模板、协作协议和插件。
 
@@ -20,6 +20,8 @@
 | --- | --- | --- |
 | `find-skills` | 遇到重复任务或能力缺口，按任务用途查找现成 Skill。 | [Vercel Labs](https://github.com/vercel-labs/skills/blob/main/skills/find-skills/SKILL.md) |
 | `setup-matt-pocock-skills` | 给项目接入 Matt Pocock 的工程技能，为相关流程配置项目约定。 | [Matt Pocock](https://www.skills.sh/mattpocock/skills/setup-matt-pocock-skills) |
+| `ECC` | 为 Codex 等编码 Agent 引入一套可配置的工程插件，集中选用规划、测试和代码审查技能，以及规则、钩子等工作流组件。 | [ECC（原 Everything Claude Code）](https://github.com/affaan-m/ECC) |
+| `anthropics/skills` | 浏览 Anthropic 的示例技能集合，查找文档处理、前端设计和创建技能的参考实现。目录里的 `frontend-design` 出自该合集。 | [Anthropic Skills](https://github.com/anthropics/skills) |
 
 ### 需求澄清与任务协作
 
@@ -40,6 +42,8 @@
 | `karpathy-guidelines` | 用作编码 Agent 的通用工作准则。动手前说明假设，优先简单实现，控制改动范围，并用可验证的目标收尾。 | [Andrej Karpathy Skills](https://github.com/multica-ai/andrej-karpathy-skills) |
 | `ponytail` | 修小问题或改老代码时，优先复用现有实现和标准库，避免为小需求新增复杂抽象。 | [Ponytail](https://github.com/DietrichGebert/ponytail) |
 | `graphify` | 把代码和文档组织成可查询的知识图谱，用于理解陌生项目和追踪组件关系。 | [Graphify](https://github.com/Graphify-Labs/graphify) |
+| `superpowers` | 为完整开发任务引入一套工程工作流，覆盖需求讨论、制定计划、测试驱动开发、代码审查和交付验证。 | [Superpowers](https://github.com/obra/superpowers) |
+| `systematic-debugging` | Superpowers 中可单独查阅的排错技能。遇到功能异常或测试失败时，复现问题、收集证据、验证根因，再修复并做回归验证。 | [Systematic Debugging](https://github.com/obra/superpowers/blob/main/skills/systematic-debugging/SKILL.md) |
 
 ### 前端设计与体验
 
