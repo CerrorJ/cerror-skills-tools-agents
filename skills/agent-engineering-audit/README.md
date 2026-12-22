@@ -1,6 +1,6 @@
 # Agent 工程审计
 
-`agent-audit-orchestrator` 是一套供 Codex 和 Claude Code 使用的只读审计技能。可以用它检查一次改动，也可以从一项具体任务入手，检查各个模块如何配合。
+`agent-engineering-audit` 是一个供 Codex 和 Claude Code 使用的只读审计技能。可以用它检查一次改动，也可以从一项具体任务入手，检查各个模块如何配合。
 
 比如，用户提交申请后，外部服务已经受理，但本地请求超时了。系统会不会重复提交？重启后如何查到原来的申请？用户看到的是“已受理”还是“已完成”？
 
@@ -8,20 +8,20 @@
 
 ## 安装和使用
 
-把下表中的目录合并到目标项目根目录，保留原有技能。两个目录名都以点开头，复制时注意隐藏文件。
+将整个 `agent-engineering-audit` 文件夹复制到目标项目中。按所用客户端选择一行即可。安装后，目录下直接就是 [SKILL.md](SKILL.md)，五个专项都在 `references/` 中，无需分别安装。
 
-| 客户端 | 需要复制的目录 | 调用方式 |
+| 客户端 | 安装后的入口文件 | 调用方式 |
 | --- | --- | --- |
-| Codex | 整个 `.agents/skills/` | `$agent-audit-orchestrator` |
-| Claude Code | 整个 `.agents/skills/` 和 `.claude/skills/agent-audit-orchestrator/` | `/agent-audit-orchestrator` |
+| Codex | `.agents/skills/agent-engineering-audit/SKILL.md` | `$agent-engineering-audit` |
+| Claude Code | `.claude/skills/agent-engineering-audit/SKILL.md` | `/agent-engineering-audit` |
 
-Claude Code 的入口会读取 `.agents/skills/` 中的规则。升级到 v2 时请一起更新主技能、五个专项技能和 JSON Schema。接入过旧版输出的项目需要适配[新版字段](.agents/skills/agent-audit-orchestrator/references/output.md)。
+从旧版升级时，请将已安装的 `agent-audit-orchestrator` 和本套件的五个旧专项入口移出技能搜索目录。原有专项名称仅用于区分检查结果。[JSON 字段与示例](references/output.md)仍沿用 v2 格式。
 
 在项目根目录启动客户端，输入调用命令和要查的问题。
 
 ```text
-$agent-audit-orchestrator Quick 看看 src/payments 里有哪些文件已经不用了，哪些长注释可以精简。
-/agent-audit-orchestrator Incremental 对比 main，检查这次改动会不会让超时重试重复扣款。
+$agent-engineering-audit Quick 看看 src/payments 里有哪些文件已经不用了，哪些长注释可以精简。
+/agent-engineering-audit Incremental 对比 main，检查这次改动会不会让超时重试重复扣款。
 ```
 
 | 模式 | 适用场景 | 检查范围 |
@@ -35,11 +35,11 @@ $agent-audit-orchestrator Quick 看看 src/payments 里有哪些文件已经不�
 
 | 专项 | 典型问题 |
 | --- | --- |
-| [执行流与契约](.agents/skills/audit-flow-contract/SKILL.md) | 哪个入口会触发这个 Skill？子任务只完成一半，主任务会不会报成功？ |
-| [工具与授权](.agents/skills/audit-security-tools/SKILL.md) | 用户批准后，执行参数还能被替换吗？任务取消后，队列里的写操作还会执行吗？ |
-| [性能与状态](.agents/skills/audit-perf-state-ops/SKILL.md) | 客户端断开后还在计费吗？并发重试是否共用预算？进程重启后从哪里恢复？ |
-| [架构与评测](.agents/skills/audit-practices-tests/SKILL.md) | 换一个模型要改多少业务代码？测试是否核对最终交付结果？ |
-| [文档与注释](.agents/skills/audit-doc-extractor/SKILL.md) | 文档里的默认值和代码一致吗？文件头是否还在介绍已经移除的功能？ |
+| [执行流与契约](references/audit-flow-contract.md) | 哪个入口会触发这个 Skill？子任务只完成一半，主任务会不会报成功？ |
+| [工具与授权](references/audit-security-tools.md) | 用户批准后，执行参数还能被替换吗？任务取消后，队列里的写操作还会执行吗？ |
+| [性能与状态](references/audit-perf-state-ops.md) | 客户端断开后还在计费吗？并发重试是否共用预算？进程重启后从哪里恢复？ |
+| [架构与评测](references/audit-practices-tests.md) | 换一个模型要改多少业务代码？测试是否核对最终交付结果？ |
+| [文档与注释](references/audit-doc-extractor.md) | 文档里的默认值和代码一致吗？文件头是否还在介绍已经移除的功能？ |
 
 ### 死代码、无用文件和冗长注释
 
@@ -49,7 +49,7 @@ $agent-audit-orchestrator Quick 看看 src/payments 里有哪些文件已经不�
 
 例如，一段注释用了十几行解释循环，只有一句说明了为什么不能并行。精简后可以写成“同一账户按到账顺序退款，不能并行”。如果实现已经改成并行，报告会先标出这处冲突，留待核实业务要求。
 
-详见[死代码与注释检查规则](.agents/skills/agent-audit-orchestrator/references/hygiene.md)。
+详见[死代码与注释检查规则](references/hygiene.md)。
 
 <details>
 <summary>展开工程设计审计的 18 个问题</summary>
@@ -75,7 +75,7 @@ $agent-audit-orchestrator Quick 看看 src/payments 里有哪些文件已经不�
 | 17. 评测 | 测试是否覆盖真实失败场景以及多次运行的结果差异？ |
 | 18. 维护成本 | 改一条业务规则，需要同步修改多少处代码、提示词和测试？ |
 
-[查看各项的核查依据和 6 个跨模块场景](.agents/skills/agent-audit-orchestrator/references/design.md)
+[查看各项的核查依据和 6 个跨模块场景](references/design.md)
 
 </details>
 
@@ -95,30 +95,30 @@ $agent-audit-orchestrator Quick 看看 src/payments 里有哪些文件已经不�
 
 ## 执行方式和限制
 
-[主技能](.agents/skills/agent-audit-orchestrator/SKILL.md)先定位项目入口和审计范围。局部问题通常在当前会话完成。能够独立开展的检查可以并行，文档提取无需等待编译或依赖检查。主会话收到结果后即可核对证据，对可能达到 Critical 的问题逐条回查调用方和已有防护。
+[审计流程](SKILL.md)先定位项目入口和审计范围。局部问题通常在当前会话完成。能够独立开展的检查可以并行，文档提取无需等待编译或依赖检查。主会话收到结果后即可核对证据，对可能达到 Critical 的问题逐条回查调用方和已有防护。
 
-并发数、上下文隔离、硬超时和取消能力取决于客户端。某项检查失败、超时或缺少权限时，报告会列出缺口。实际成功率、负载表现和运行成本需要日志或实测数据。详见[执行与结果收集规则](.agents/skills/agent-audit-orchestrator/references/execution.md)。
+并发数、上下文隔离、硬超时和取消能力取决于客户端。某项检查失败、超时或缺少权限时，报告会列出缺口。实际成功率、负载表现和运行成本需要日志或实测数据。详见[执行与结果收集规则](references/execution.md)。
 
 <details>
 <summary>可选脚本和回归测试</summary>
 
 基本审计无需安装第三方库。下面两个脚本需要 Python 3.9 或更高版本。结果校验和回归测试还需要 `jsonschema>=4.18`。
 
-在目标项目根目录筛选长注释和重复段落，文件名替换为实际路径。
+以下命令在技能目录中运行。将 `/path/to/project` 换成目标项目的实际路径，文件名相对项目根目录填写。第一条命令筛选长注释和重复段落。
 
 ```sh
-python -I -B .agents/skills/agent-audit-orchestrator/scripts/comments.py --root . src/main.ts src/tools.ts
+python -I -B scripts/comments.py --root /path/to/project src/main.ts src/tools.ts
 ```
 
 脚本只返回候选位置和长度等信息。默认筛选连续 8 行以上、正文达到 300 字符，或规范化后至少 60 字符且完全重复的段落。是否过期、能否精简仍需结合上下文判断。
 
-校验专项结果时，下面的命令从标准输入读取[专项 JSON](.agents/skills/agent-audit-orchestrator/references/output.md)，每行一条。输入结束后输出缺失角色、格式错误和文件覆盖统计。
+校验专项结果时，下面的命令从标准输入读取[专项 JSON](references/output.md)，每行一条。输入结束后输出缺失角色、格式错误和文件覆盖统计。
 
 ```sh
-python -I -B .agents/skills/agent-audit-orchestrator/scripts/collect.py --root . --expect audit-flow-contract audit-doc-extractor
+python -I -B scripts/collect.py --root /path/to/project --expect audit-flow-contract audit-doc-extractor
 ```
 
-在包含 `tests/` 的套件目录运行回归测试。
+在技能目录运行回归测试。
 
 ```sh
 python -B -m unittest discover -s tests -v

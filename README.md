@@ -1,6 +1,6 @@
 # Cerror Skills Tools Agents
 
-面向日常 Agent 开发和使用的个人资源目录。每项列出用途和上游来源。
+收录日常开发中用到的技能、工具和 Agent 项目。仓库内维护的技能附有源码和安装说明，外部资源链接到上游项目。
 
 - [Skills](#skills) · 39 个技能和合集，涵盖需求、工程、设计、图表、写作和调研。
 - [Tools](#tools) · 4 个 CLI 或 MCP 工具，用于部署、网页调试、数据库接入和代码清理。
@@ -8,9 +8,32 @@
 
 ## 按场景选用
 
+- **审查 Agent 工程。** 用 [`agent-engineering-audit`](#agent-工程审计) 检查一次改动，或从任务入口追踪到最终结果。
 - **把新需求做成可交付的改动。** 先用 `grill-me` 问清目标和验收条件。涉及现有项目时，用 `grill-with-docs` 对照已有文档和领域术语。关键行为可交给 `tdd` 驱动实现，跨会话继续时用 `handoff` 保存进度和待办。
 - **做新页面或改旧界面。** 新页面用 `frontend-design` 定视觉方向。已有页面可以用 `unslop` 做视觉重构，再用 `web-design-guidelines` 核查可访问性和交互，最后用 `agent-browser` 操作真实页面验证。
 - **调研并沉淀资料。** 用 `last30days-skill` 找近期讨论和出处，再用 `obsidian-skills` 把结论和来源整理成可回访的笔记。
+
+## Agent 工程审计
+
+[agent-engineering-audit](./skills/agent-engineering-audit/) 是本仓库维护的只读审计技能，适用于 Codex 和 Claude Code。
+
+| 想查什么 | 可以这样问 |
+| --- | --- |
+| 任务可靠性 | 外部服务已受理申请，本地却超时了。重试会不会重复提交？ |
+| 工具权限 | 用户只批准了草稿，哪个入口还能直接发送？ |
+| 代码清理 | 哪些模块已经没有入口？哪些文件仍被插件动态加载？ |
+| 注释和文档 | 哪些默认值已经过期？哪些长注释只需保留一句业务约束？ |
+
+报告给出文件、行号和判断依据。需要运行验证的推断会单独列出，不会自动删除候选文件。
+
+安装时只需将 [`skills/agent-engineering-audit`](./skills/agent-engineering-audit/) 整个文件夹复制到目标项目中对应的目录。
+
+| 客户端 | 复制到 | 调用示例 |
+| --- | --- | --- |
+| Codex | `.agents/skills/` | `$agent-engineering-audit Quick 检查 src/jobs 里的废弃文件和重复注释` |
+| Claude Code | `.claude/skills/` | `/agent-engineering-audit Incremental 对比 main，检查重试逻辑` |
+
+默认用 Standard 抽查关键任务。发布前可用 Deep 检查全部适用范围。详见[安装说明与报告示例](./skills/agent-engineering-audit/README.md)。
 
 ## Skills
 
@@ -36,7 +59,7 @@
 
 | 名称 | 什么时候用 | 来源 |
 | --- | --- | --- |
-| `agent-audit-orchestrator` | 用 Codex 或 Claude Code 审计 Agent 工程与 Skill 设计，核查执行链路、授权、故障恢复、死代码、无用文件和冗长过期注释。支持增量与全面审计。 | [本仓库 · 安装与使用](./skills/agent-engineering-audit/) |
+| [`agent-engineering-audit`](#agent-工程审计) | 审查 Agent 任务的执行、授权和失败恢复，定位无用代码及冗长、过期的注释。 | [本仓库](./skills/agent-engineering-audit/) |
 | `improve-codebase-architecture` | 代码难理解、难测试或难改动，梳理模块边界并识别可重构的位置。 | [Matt Pocock](https://www.skills.sh/mattpocock/skills/improve-codebase-architecture) |
 | `tdd` | 功能或修复需要明确可观察行为，先写会失败的测试，再实现并重构。 | [Matt Pocock](https://www.skills.sh/mattpocock/skills/tdd) |
 | `addyosmani/agent-skills` | 想要一套覆盖需求、设计、开发、测试、审查与交付的工程技能合集。 | [Addy Osmani](https://github.com/addyosmani/agent-skills) |

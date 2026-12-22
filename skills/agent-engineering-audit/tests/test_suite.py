@@ -6,8 +6,7 @@ import sys
 import tempfile
 import unittest
 
-BASE = Path(__file__).resolve().parents[1]
-SKILL = BASE / ".agents/skills/agent-audit-orchestrator"
+SKILL = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SKILL / "scripts"))
 import collect
 import comments
@@ -111,12 +110,18 @@ class SuiteTests(unittest.TestCase):
         item, = report["candidates"]
         self.assertEqual((item["line"], item["end_line"]), (2, 9))
 
-    def test_entry_points_and_local_links(self):
-        self.assertEqual({p.parent.name for p in (BASE / ".agents/skills").glob("*/SKILL.md")},
-                         set(collect.ROLES) | {SKILL.name})
-        self.assertTrue((BASE / ".claude/skills" / SKILL.name / "SKILL.md").is_file())
-        for file in BASE.rglob("*.md"):
+    def test_single_entry_and_role_references(self):
+        self.assertEqual(list(SKILL.rglob("SKILL.md")), [SKILL / "SKILL.md"])
+        entry = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("\nname: agent-engineering-audit\n", entry)
+        for role in collect.ROLES:
+            guide = SKILL / "references" / (role + ".md")
+            self.assertIn(guide.relative_to(SKILL).as_posix(), entry)
+            self.assertIn(role, guide.read_text(encoding="utf-8"))
+
+    def test_local_links(self):
+        for file in SKILL.rglob("*.md"):
             for link in re.findall(r"\]\(([^)#]+)\)", file.read_text(encoding="utf-8")):
                 if "://" not in link:
                     dest = (file.parent / link).resolve()
-                    self.assertTrue(dest.is_relative_to(BASE) and dest.is_file(), (file, link))
+                    self.assertTrue(dest.is_relative_to(SKILL) and dest.is_file(), (file, link))
