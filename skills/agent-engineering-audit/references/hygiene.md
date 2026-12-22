@@ -11,7 +11,7 @@
 
 ## 文档分支
 
-有大量文件时可在可信安装下用 [comments.py](../scripts/comments.py) 定向筛选。执行 `python -I -B <脚本路径> --root <目标根> <相对路径> ...`，按清单分批传入。支持 Python 独立行注释与文档字符串、JS/TS 等行首或块注释、Markdown 段落和 HTML 注释、YAML/TOML/Shell/PowerShell 行首注释、PowerShell 块注释以及 SQL 行首和块注释。Markdown 跳过围栏示例，JS/TS 跟踪常见多行模板。除 Python 外均为启发式定位，嵌套模板、正则、heredoc、混合语言和多行字符串需人工确认。分批无法识别跨批重复。
+有大量文件时可在可信安装下用 [comments.py](../scripts/comments.py) 定向筛选。执行 `python -I -B <脚本路径> --root <目标根> <相对路径> ...`，按清单分批传入。支持 Python 独立行注释与文档字符串、JS/TS 等行首或块注释、Markdown 段落和 HTML 注释、YAML/TOML/Shell/PowerShell 行首注释、PowerShell 块注释以及 SQL 行首和块注释。Markdown 跳过文件头元数据和围栏示例，保留正文列表和强调标记。JS/TS 跟踪常见正则、模板及嵌套插值。除 Python 外均为启发式定位，复杂语法、heredoc、混合语言和多行字符串仍需人工确认。分批无法识别跨批重复。
 
 默认连续至少 8 行或加权长度至少 300 的段落为长段。重复筛选要求规范化后完全一致且至少 150 单位。常用汉字、假名和韩文音节各计 3，其他字符计 1。可用 `--min-lines`、`--min-units`、`--repeat-units` 调整，单位不等于模型 Token。只输出位置与统计，格式不支持、未闭合块等列为 warnings，不单独引起非零退出。无法读取、超限或解析失败列为 skipped 并返回 1。两者均记录范围限制，不以无候选推断无短注释、过期声明或语义重复。
 

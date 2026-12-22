@@ -34,32 +34,81 @@ SUPPORTED = HASH_STYLE | C_STYLE | MARKDOWN | {".py", ".pyi", ".sql"}
 CJK = re.compile(r"[\u3400-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7af]")
 
 
-def js_state(line, state):
-    """Track block comments and multiline templates, without evaluating JS."""
-    i = 0
+def regex_end(line, start):
+    """Return the end of a single-line JS regex, including escaped and class slashes."""
+    i, in_class = start + 1, False
     while i < len(line):
-        if state == "/*":
+        ch = line[i]
+        if ch == "\\":
+            i += 2
+            continue
+        if ch == "[":
+            in_class = True
+        elif ch == "]":
+            in_class = False
+        elif ch == "/" and not in_class:
+            return i + 1
+        i += 1
+    return None
+
+
+JS_WORD = re.compile(r"[\w$]+")
+REGEX_AFTER = {"return", "throw", "case", "typeof", "void", "delete", "new",
+               "yield", "await", "in", "instanceof", "of", "else", "do"}
+
+
+def js_state(line, stack):
+    """Track template text, interpolation braces and comments without running JS."""
+    i, can_regex = 0, True
+    while i < len(line):
+        top = stack[-1] if stack else None
+        ch = line[i]
+        if top == "/*":
             close = line.find("*/", i)
             if close < 0:
-                return state
-            i, state = close + 2, None
-        elif state:
-            if line[i] == "\\":
+                return
+            stack.pop()
+            i = close + 2
+        elif top in ("'", '"', "`"):
+            if ch == "\\":
                 i += 2
-                continue
-            if line[i] == state:
-                state = None
-            i += 1
+            elif top == "`" and line.startswith("${", i):
+                stack.append("{")
+                can_regex = True
+                i += 2
+            else:
+                if ch == top:
+                    stack.pop()
+                    can_regex = False
+                i += 1
         elif line.startswith("//", i):
-            break
+            return
         elif line.startswith("/*", i):
-            state = "/*"
+            stack.append("/*")
             i += 2
-        else:
-            if line[i] in "'\"`":
-                state = line[i]
+        elif ch.isspace():
             i += 1
-    return state if state in ("/*", "`") else None
+        elif ch in "'\"`":
+            stack.append(ch)
+            i += 1
+        elif ch == "/" and can_regex:
+            end = regex_end(line, i)
+            i = end if end is not None else i + 1
+            can_regex = end is None
+        elif ch.isalnum() or ch in "_$":
+            word = JS_WORD.match(line, i)
+            can_regex = word.group() in REGEX_AFTER
+            i = word.end()
+        else:
+            if top == "{":
+                if ch == "{":
+                    stack.append("{")
+                elif ch == "}":
+                    stack.pop()
+            can_regex = ch not in ")]}."
+            i += 1
+    if stack and stack[-1] in ("'", '"') and not line.endswith("\\"):
+        stack.pop()
 
 
 def text_blocks(text, suffix, warnings):
@@ -72,13 +121,18 @@ def text_blocks(text, suffix, warnings):
     elif suffix in HASH_STYLE:
         delimiters = ("<#", "#>") if suffix in (".ps1", ".psm1") else (None, None)
     start_mark, stop_mark = delimiters
-    state = fence = None
+    stack, fence = [], None
     i = 0
+    if suffix in MARKDOWN and lines and lines[0].rstrip() == "---":
+        for end in range(1, len(lines)):
+            if lines[end].rstrip() in ("---", "..."):
+                i = end + 1
+                break
     while i < len(lines):
         body = lines[i].lstrip()
         i += 1
-        if suffix in JS and state:
-            state = js_state(body, state)
+        if suffix in JS and stack and stack[-1] != "{":
+            js_state(body, stack)
             continue
         if suffix in MARKDOWN:
             if fence:
@@ -86,7 +140,8 @@ def text_blocks(text, suffix, warnings):
                     fence = None
                 continue
             match = re.match(r"`{3,}|~{3,}", body)
-            if match:
+            # A backtick fence cannot have a backtick in its info string.
+            if match and not (body.startswith("`") and "`" in body[match.end():]):
                 fence = match.group()
                 continue
             if not body.startswith(start_mark):
@@ -104,13 +159,13 @@ def text_blocks(text, suffix, warnings):
                 continue
             parts[-1], _, tail = parts[-1].partition(stop_mark)
             if suffix in JS:
-                state = js_state(tail, None)
+                js_state(tail, stack)
             yield start, i, "block", "\n".join(parts)
         elif body.startswith(prefix) and not body.startswith("#!"):
             yield i, i, {"#": "hash", "--": "sql", "//": "slash"}[prefix], body[len(prefix):]
         elif suffix in JS:
-            state = js_state(body, None)
-    if state or fence:
+            js_state(body, stack)
+    if stack or fence:
         warnings.append({"reason": "unterminated literal or fence"})
 
 
@@ -152,7 +207,9 @@ def scan(root, paths, min_lines=8, min_chars=300, repeat_chars=150):
             blocks = (python_blocks(text) if suffix in (".py", ".pyi")
                       else text_blocks(text, suffix, issues))
             for start, end, kind, parts in grouped(blocks):
-                body = re.sub(r"(?m)^[ \t]*\*+ ?", "", "\n".join(parts))
+                body = "\n".join(parts)
+                if kind == "block" and suffix in C_STYLE | {".sql"}:
+                    body = re.sub(r"(?m)^[ \t]*\*(?=[ \t]|$) ?", "", body)
                 normalized = " ".join(body.split())
                 length = len(normalized)
                 units = length + 2 * len(CJK.findall(normalized))

@@ -87,6 +87,14 @@
           "items": {
             "$ref": "#/$defs/gap"
           }
+        },
+        "shard_dimensions": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/dimension"
+          }
         }
       }
     },
@@ -165,6 +173,14 @@
           "items": {
             "$ref": "#/$defs/question"
           }
+        },
+        "shard_dimensions": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/dimension"
+          }
         }
       }
     }
@@ -201,16 +217,10 @@
           "open_questions": {
             "maxItems": 0
           },
-          "audited_files": {
-            "maxItems": 0
-          },
           "skipped_scope": {
             "maxItems": 0
           },
           "checked_dimensions": {
-            "maxProperties": 0
-          },
-          "not_applicable": {
             "maxProperties": 0
           }
         }

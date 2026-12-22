@@ -62,6 +62,8 @@ def check_coverage(item, required):
         if any(entry["dimension"] not in allowed for entry in item.get(key, [])):
             raise ValueError("uncovered dimension in " + key)
     if item["status"] == "not_applicable":
+        if excluded and excluded != required:
+            raise ValueError("not_applicable reasons must cover every assigned dimension")
         excluded = required
         missing = set()
     return {"checked": sorted(checked), "not_applicable": sorted(excluded),
@@ -83,7 +85,10 @@ def validate(item, root, manifest, counts, required):
         branch = 1 if item.get("agent") == "audit-doc-extractor" else 0
         detail = next((e for e in error.context if e.schema_path[0] == branch), error)
         raise ValueError("schema: " + detail.json_path + " (" + str(detail.validator) + ")")
-    summary = check_coverage(item, required)
+    assigned = set(item.get("shard_dimensions", required))
+    if not assigned <= required:
+        raise ValueError("shard outside assigned plan")
+    summary = check_coverage(item, assigned)
     files = {}
     for entry in item["audited_files"]:
         if isinstance(entry, (int, float)):
@@ -103,12 +108,34 @@ def validate(item, root, manifest, counts, required):
                 counts[path] = sum(1 for _ in stream)
         if not record["line"] <= record.get("end_line", record["line"]) <= counts[path]:
             raise ValueError("invalid evidence lines")
-    return list(files), summary
+    return files, summary, assigned
+
+
+def summarize(batches, required):
+    checked, excluded, files = set(), set(), set()
+    for batch in batches:
+        checked.update(batch["checked"])
+        excluded.update(batch["not_applicable"])
+        files.update(batch["files"])
+    unchecked = required - checked - excluded
+    if unchecked or any(b["status"] == "partial" for b in batches):
+        status = "partial"
+    else:
+        status = "complete" if checked else "not_applicable"
+    lines = [b["line"] for b in batches]
+    result = {"input_lines": lines, "status": status, "files": len(files),
+              "checked": sorted(checked), "not_applicable": sorted(excluded),
+              "unchecked": sorted(unchecked)}
+    if len(lines) == 1:
+        result["input_line"] = lines[0]
+    for key in ("skipped", "questions", "gaps"):
+        result[key] = sum(b[key] for b in batches)
+    return result
 
 
 def collect(lines, root, expected, manifest, plan=None):
     required = DIMENSIONS if plan is None else validate_plan(plan, expected)
-    accepted, errors, counts, coverage = {}, [], {}, {}
+    batches, assigned_ids, errors, counts, coverage = {}, {}, [], {}, {}
     for number, line in enumerate(lines, 1):
         if not line.strip():
             continue
@@ -117,45 +144,58 @@ def collect(lines, root, expected, manifest, plan=None):
             if not isinstance(item, dict) or item.get("agent") not in expected:
                 raise ValueError("unexpected role or non-object")
             role = item["agent"]
-            if role in accepted:
-                raise ValueError("duplicate role")
-            files, summary = validate(item, root, manifest, counts, required[role])
-            accepted[role] = {**summary, "status": item["status"], "input_line": number,
-                              "files": len(files), "skipped": len(item["skipped_scope"])}
+            files, summary, assigned = validate(item, root, manifest, counts, required[role])
+            seen = assigned_ids.setdefault(role, set())
+            if seen & assigned:
+                raise ValueError("duplicate role or overlapping shard: " + ", ".join(sorted(seen & assigned)))
+            seen.update(assigned)
+            batches.setdefault(role, []).append({
+                **summary, "line": number, "files": files, "status": item["status"],
+                "skipped": len(item["skipped_scope"])})
             for name in files:
-                coverage.setdefault(name, []).append(role)
+                coverage.setdefault(name, set()).add(role)
         except (OSError, RuntimeError, TypeError, ValueError, OverflowError) as error:
             reason = str(error) if type(error) is ValueError else type(error).__name__
             errors.append({"input_line": number, "error": reason})
+    accepted = {role: summarize(items, required[role]) for role, items in batches.items()}
     missing = sorted(set(expected) - accepted.keys())
     partial = [role for role, value in accepted.items() if value["status"] == "partial"]
     return {"accepted": accepted, "errors": errors, "missing": missing, "partial": partial,
             "unique_files": len(coverage), "overlap_files": sum(len(v) > 1 for v in coverage.values())}
 
 
+def read_argument(parser, name, path, inline):
+    try:
+        raw = path.read_text(encoding="utf-8-sig") if path is not None else inline
+        return json.loads(raw, object_pairs_hook=no_duplicates)
+    except (OSError, ValueError, RecursionError):
+        parser.error("invalid JSON input for " + name)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--expect", choices=ROLES, nargs="+", required=True)
-    parser.add_argument("--manifest", type=Path, help="JSON array of relative paths, IDs start at 1")
-    parser.add_argument("--plan", type=Path, help="trusted JSON mapping each expected role to assigned IDs")
+    for name, description in (("plan", "role to assigned IDs"),
+                              ("manifest", "array of relative paths, IDs start at 1")):
+        group = parser.add_mutually_exclusive_group()
+        group.add_argument("--" + name, type=Path, help="JSON file: " + description)
+        group.add_argument("--" + name + "-json", help="inline JSON: " + description)
     args = parser.parse_args()
-    plan = None
-    if args.plan:
-        try:
-            plan = json.loads(args.plan.read_text(encoding="utf-8-sig"), object_pairs_hook=no_duplicates)
-            validate_plan(plan, args.expect)
-        except (OSError, ValueError, RecursionError):
-            parser.error("invalid plan: expected roles must map to nonempty arrays of assigned IDs")
     if not args.root.is_dir():
         parser.error("target root must be a directory")
-    manifest = []
-    if args.manifest:
+    plan = None
+    if args.plan is not None or args.plan_json is not None:
+        plan = read_argument(parser, "plan", args.plan, args.plan_json)
         try:
-            manifest = json.loads(args.manifest.read_text(encoding="utf-8-sig"))
-        except (OSError, ValueError):
-            parser.error("cannot read manifest")
-        if (not isinstance(manifest, list) or not all(isinstance(f, str) for f in manifest)
+            validate_plan(plan, args.expect)
+        except ValueError as error:
+            parser.error(str(error))
+    manifest = []
+    if args.manifest is not None or args.manifest_json is not None:
+        manifest = read_argument(parser, "manifest", args.manifest, args.manifest_json)
+        if (not isinstance(manifest, list)
+                or not all(isinstance(f, str) and f.strip() for f in manifest)
                 or len(set(manifest)) != len(manifest)):
             parser.error("manifest must contain unique path strings")
     sys.stdin.reconfigure(encoding="utf-8-sig")

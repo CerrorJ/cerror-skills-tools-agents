@@ -1,35 +1,60 @@
 # Agent 工程审计
 
-`agent-engineering-audit` 是一个供 Codex 和 Claude Code 使用的只读审计技能。可以用它检查一次改动，也可以从一项具体任务入手，检查各个模块如何配合。
+用 Codex 或 Claude Code 检查 Agent 工程和 Skill 设计。报告会列出问题位置、触发条件、影响和修复建议。审计只读，不会自动改代码或删除文件。
 
-比如，用户提交申请后，外部服务已经受理，但本地请求超时了。系统会不会重复提交？重启后如何查到原来的申请？用户看到的是“已受理”还是“已完成”？
+## 第一次使用
 
-报告会标明相关文件和行号，区分源码能确认的问题和需要运行验证的推断。审计不会修改或删除项目文件。
+### 1. 复制技能目录
 
-## 安装和使用
+在[仓库首页](https://github.com/CerrorJ/cerror-skills-tools-agents)选择 **Code → Download ZIP** 并解压，找到 `skills/agent-engineering-audit/`。也可以直接使用已经下载的技能文件夹。认准里面的 [SKILL.md](SKILL.md)，将它和 `references/`、`schemas/`、`scripts/` 一起保留。`tests/` 只在运行回归测试时需要。
 
-将整个 `agent-engineering-audit` 文件夹复制到目标项目中。按所用客户端选择一行即可。安装后，目录下直接就是 [SKILL.md](SKILL.md)，五个专项都在 `references/` 中，无需分别安装。
+将这个文件夹复制到**要审计的项目**中。若本地文件夹名为 `agent-engineering-audit-skills`，复制时改名为 `agent-engineering-audit`。确保 `SKILL.md` 直接位于下表所示位置。
 
-| 客户端 | 安装后的入口文件 | 调用方式 |
-| --- | --- | --- |
-| Codex | `.agents/skills/agent-engineering-audit/SKILL.md` | `$agent-engineering-audit` |
-| Claude Code | `.claude/skills/agent-engineering-audit/SKILL.md` | `/agent-engineering-audit` |
+| 客户端 | 项目根目录下的入口文件 |
+| --- | --- |
+| Codex | `.agents/skills/agent-engineering-audit/SKILL.md` |
+| Claude Code | `.claude/skills/agent-engineering-audit/SKILL.md` |
 
-从旧版升级时，请将已安装的 `agent-audit-orchestrator` 和本套件的五个旧专项入口移出技能搜索目录。Codex 和 Claude Code 都只有一个入口。五个专项是内部检查清单，不能单独调用。[JSON 字段与示例](references/output.md)已升级到 v3。旧版结果需补充逐项覆盖记录，原有自由文本维度需改为清单编号。
+两个客户端都用时，可以只复制一份，再将另一处的 `agent-engineering-audit` 建成指向该目录的符号链接。[Codex](https://learn.chatgpt.com/docs/build-skills) 和 [Claude Code](https://code.claude.com/docs/en/skills) 均支持链接到技能目录。
 
-在项目根目录启动客户端，输入调用命令和要查的问题。
+### 2. 发起审计
+
+在目标项目根目录打开客户端，新建会话。将对应示例粘贴到对话输入框。日常审计无需运行 Python 脚本。
+
+**Codex**
 
 ```text
-$agent-engineering-audit Quick 看看 src/payments 里有哪些文件已经不用了，哪些长注释可以精简。
-/agent-engineering-audit Incremental 对比 main，检查这次改动会不会让超时重试重复扣款。
+$agent-engineering-audit 检查当前项目，重点看工具授权、失败重试和任务完成状态。
 ```
 
-| 模式 | 适用场景 | 检查范围 |
+**Claude Code**
+
+```text
+/agent-engineering-audit 检查当前项目，重点看工具授权、失败重试和任务完成状态。
+```
+
+两个客户端共用一个技能入口。想查某一项，直接写在请求里。若找不到技能，先检查目录名称、隐藏目录和入口路径，再重新打开项目。
+
+### 3. 选择范围
+
+不写模式时使用 Standard。把下面任意一行的内容接在技能名称后面，按项目情况替换目录和分支名。
+
+| 模式 | 什么时候用 | 示例请求 |
 | --- | --- | --- |
-| Quick | 查一个具体问题 | 指定模块和必要的上下游 |
-| Incremental | 审查 PR 或本地改动 | 相对指定基线的变更，以及受影响的调用方、配置和测试 |
-| Standard（默认） | 日常评审 | 选取有代表性的任务，说明抽查了哪些路径 |
-| Deep | 发布前全面审计 | 逐项检查适用范围，复核跨模块的失败路径，列出未完成项 |
+| Quick | 排查单个问题 | `Quick 只查 src/jobs 里的无用文件和冗长注释，给出精简示例。` |
+| Incremental | 审查 PR 或本地改动 | `Incremental 对比 main，检查这次重试逻辑变更会不会导致重复提交。` |
+| Standard | 日常评审，抽查关键任务 | `Standard 从用户提交申请开始，追踪到最终回执，检查异常和取消路径。` |
+| Deep | 发布前逐项审计 | `Deep 全面检查当前项目，逐项核对设计和实现，列出没有覆盖的范围。` |
+
+### 4. 阅读报告
+
+先看范围和未完成项，再看问题证据。[报告示例](#报告示例)展示了已确认缺陷和待核实问题的区别。比如缺少线上插件配置时，即使没找到文件引用，也不能据此判断文件可以删除。
+
+| 覆盖状态 | 含义 |
+| --- | --- |
+| 已完成 | 分配的检查项已经核对，仍可能有缺陷或待核问题 |
+| 不适用 | 本次没有该能力或对象，报告说明判断理由和已读文件 |
+| 部分完成 | 仍有漏查、超时或缺少证据的范围，报告列出原因 |
 
 ## 能查什么
 
@@ -89,7 +114,7 @@ $agent-engineering-audit Quick 看看 src/payments 里有哪些文件已经不�
 >
 > 建议在收到受理回执时记录“处理中”。补一条先受理、后拒绝的测试，核对数据库和用户界面最终都显示“已拒绝”。
 >
-> **待核实 · 旧版导出模块可能已停用**
+> **待核实 · 导出模块可能已停用**
 >
 > `src/export/legacy.ts:1` 在仓库内没有直接引用，但部署环境可以按名称加载导出模块。本次未取得线上配置，暂不建议删除。
 
@@ -121,7 +146,7 @@ python -I -B scripts/comments.py --root /path/to/project src/main.ts src/tools.t
 
 脚本支持 Python、JS/TS 等代码以及 Markdown、YAML、Shell、PowerShell、SQL 和 TOML。长段与重复段按中英文加权长度筛选，输出位置和长度，判断方法见[注释规则](references/hygiene.md)。
 
-校验专项结果时，下面的命令从标准输入读取[专项 JSON](references/output.md)，每行一条。默认按各角色完整清单核对，局部任务可用 [`--plan`](references/execution.md) 指定预先分配的编号。报告区分已查、不适用、漏查、待核问题与能力缺失。
+校验专项结果时，下面的命令从标准输入读取[专项 JSON](references/output.md)，每行一条。默认按各角色完整清单核对，可用 `--plan-json` 和 `--manifest-json` 直接传入计划和文件表。[执行说明](references/execution.md)包含无需写文件的示例和同一角色拆批的方法。报告区分已查、不适用、漏查、待核问题与能力缺失。
 
 ```sh
 python -I -B scripts/collect.py --root /path/to/project --expect audit-flow-contract audit-doc-extractor

@@ -149,7 +149,9 @@ class SuiteTests(unittest.TestCase):
             result = self.run_reports(item, expected=[role])
             self.assertFalse(result["errors"] or result["partial"] or result["missing"])
             self.assertEqual(result["unique_files"], 0)
-            self.assertTrue(self.run_reports(dict(item, audited_files=["main.ts"]))["errors"])
+            verified = self.run_reports(dict(item, audited_files=["main.ts"]), expected=[role])
+            self.assertEqual(verified["unique_files"], 1)
+            self.assertFalse(verified["errors"])
             self.assertTrue(self.run_reports(dict(item, reason=" "))["errors"])
             key = "findings" if record is self.code else "claimed_behaviors"
             self.assertTrue(self.run_reports(dict(item, **{key: record[key]}))["errors"])
@@ -262,6 +264,95 @@ class SuiteTests(unittest.TestCase):
         result = json.loads(subprocess.check_output(cmd, timeout=10))
         self.assertEqual(result["warnings"][0]["reason"], "unsupported")
         self.assertEqual(result["candidates"][0]["end_line"], 3)
+
+    def test_inline_plan_and_manifest_no_files_written(self):
+        role = self.code["agent"]
+        ids = ["D08", "D10", "D12"]
+        item = dict(agent=role, status="not_applicable", reason="single-shot",
+                    audited_files=[1], checked_dimensions={}, findings=[], behavior_snapshot=[],
+                    skipped_scope=[], not_applicable={key: "absent in main.ts" for key in ids})
+        cmd = [sys.executable, "-I", "-B", str(SKILL / "scripts/collect.py"),
+               "--root", str(self.root), "--expect", role, "--plan-json",
+               json.dumps({role: ids}), "--manifest-json", '["main.ts"]']
+        before = {p.name: p.read_bytes() for p in self.root.iterdir()}
+        result = subprocess.run(cmd, input=json.dumps(item), cwd=self.root,
+                                capture_output=True, encoding="utf-8", timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        summary = json.loads(result.stdout)["accepted"][role]
+        self.assertEqual((summary["files"], summary["not_applicable"]), (1, ids))
+        self.assertEqual(before, {p.name: p.read_bytes() for p in self.root.iterdir()})
+        item["not_applicable"].pop("D08")
+        self.assertTrue(collect.collect([json.dumps(item)], self.root, [role], ["main.ts"],
+                                        {role: ids})["errors"])
+
+    def test_bad_inline_arguments(self):
+        role = self.doc["agent"]
+        cmd = [sys.executable, "-I", "-B", str(SKILL / "scripts/collect.py"),
+               "--root", str(self.root), "--expect", role]
+        for args in (["--plan-json", "null"], ["--manifest-json", '["x","x"]'],
+                     ["--plan", "p", "--plan-json", "{}"],
+                     ["--manifest", "f", "--manifest-json", "[]"]):
+            result = subprocess.run(cmd + args, input="", capture_output=True, text=True, timeout=15)
+            self.assertEqual(result.returncode, 2)
+
+    def test_disjoint_shards_and_missing_batch(self):
+        role = self.code["agent"]
+        core = dict(self.code, shard_dimensions=["F03"], checked_dimensions={"F03": "unused"},
+                    not_applicable={}, behavior_snapshot=[])
+        rag = dict(core, shard_dimensions=["F05"], checked_dimensions={"F05": "retriever"},
+                   findings=[], audited_files=["main.ts", "README.md"])
+        plan = {role: ["F03", "F05"]}
+
+        def batch(*items):
+            return collect.collect(map(json.dumps, items), self.root, [role], [], plan)
+
+        result = batch(rag, core)
+        self.assertFalse(result["errors"] or result["partial"] or result["missing"])
+        summary = result["accepted"][role]
+        self.assertEqual(summary["checked"], ["F03", "F05"])
+        self.assertEqual(summary["input_lines"], [1, 2])
+        self.assertEqual((summary["files"], result["overlap_files"]), (2, 0))
+        missing = batch(core)
+        self.assertEqual(missing["partial"], [role])
+        self.assertEqual(missing["accepted"][role]["unchecked"], ["F05"])
+        self.assertTrue(batch(core, core, rag)["errors"])
+        self.assertTrue(batch(dict(core, shard_dimensions=["F05"]))["errors"])
+        self.assertTrue(batch(dict(core, shard_dimensions=["F03", "F01"]))["errors"])
+        pending = dict(rag, status="partial", skipped_scope=["timed out"], checked_dimensions={})
+        self.assertEqual(batch(core, pending)["partial"], [role])
+        na = dict(rag, status="not_applicable", checked_dimensions={}, reason="no RAG")
+        mixed = batch(core, na)
+        self.assertEqual(mixed["accepted"][role]["not_applicable"], ["F05"])
+        self.assertEqual(mixed["accepted"][role]["status"], "complete")
+        self.assertEqual(batch(na, dict(na, shard_dimensions=["F03"]))["accepted"][role]["status"],
+                         "not_applicable")
+
+    def test_markdown_metadata_inline_ticks_and_prefixes(self):
+        path = self.root / "SKILL.md"
+        text = "---\nname: demo\ndescription: " + "x" * 400 + "\n---\n```code``` 说明\n\n**标题**\n"
+        path.write_text(text, encoding="utf-8")
+        result = comments.scan(self.root, [path], min_lines=1)
+        self.assertFalse(result["warnings"])
+        self.assertEqual([(c["line"], c["chars"]) for c in result["candidates"]],
+                         [(5, len("```code``` 说明")), (7, len("**标题**"))])
+        path.write_text("---\nordinary text\n", encoding="utf-8")
+        self.assertEqual(comments.scan(self.root, [path], min_lines=1)["candidates"][0]["line"], 2)
+        path = self.root / "module.py"
+        path.write_text('"""* list item"""\n', encoding="utf-8")
+        self.assertEqual(comments.scan(self.root, [path], min_lines=1)["candidates"][0]["chars"],
+                         len("* list item"))
+
+    def test_js_regex_and_nested_templates(self):
+        path = self.root / "code.ts"
+        samples = [r"const r = /[`/]*a/;", r"const r = /\/\*/;", "const ratio = a / b / c;",
+                   "const s = `${`nested\n/* text\n`} tail`;",
+                   "const s = `a ${fn({a: `${x}`})} b`;"]
+        for sample in samples:
+            path.write_text(sample + "\n" + "// real\n" * 8, encoding="utf-8")
+            report = comments.scan(self.root, [path])
+            self.assertFalse(report["warnings"], sample)
+            item, = report["candidates"]
+            self.assertEqual(item["line"], sample.count("\n") + 2)
 
     def test_local_links(self):
         for file in SKILL.rglob("*.md"):

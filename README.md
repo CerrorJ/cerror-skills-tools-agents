@@ -28,14 +28,14 @@
 
 报告给出文件、行号和判断依据。需要运行验证的推断会单独列出，不会自动删除候选文件。
 
-安装时只需将 [`skills/agent-engineering-audit`](./skills/agent-engineering-audit/) 整个文件夹复制到目标项目中对应的目录。
+把 [`skills/agent-engineering-audit`](./skills/agent-engineering-audit/) 文件夹复制到下表对应的项目目录。在项目根目录打开客户端，把示例粘贴到对话框即可。日常审计无需安装 Python 依赖。
 
 | 客户端 | 复制到 | 调用示例 |
 | --- | --- | --- |
 | Codex | `.agents/skills/` | `$agent-engineering-audit Quick 检查 src/jobs 里的废弃文件和重复注释` |
 | Claude Code | `.claude/skills/` | `/agent-engineering-audit Incremental 对比 main，检查重试逻辑` |
 
-默认用 Standard 抽查关键任务。发布前可用 Deep 按 [24 个设计问题](./skills/agent-engineering-audit/references/design.md)核查，分开列出未查项和不适用项。详见[安装说明与报告示例](./skills/agent-engineering-audit/README.md)。
+默认用 Standard 抽查关键任务。发布前可用 Deep 按 [24 个设计问题](./skills/agent-engineering-audit/references/design.md)核查，分开列出未查项和不适用项。详见[首次使用指南](./skills/agent-engineering-audit/README.md#第一次使用)和[报告示例](./skills/agent-engineering-audit/README.md#报告示例)。
 
 ## Skills
 

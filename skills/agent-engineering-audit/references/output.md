@@ -4,10 +4,11 @@
 
 ## 先核对计划
 
-- agent 填专项角色名。checked_dimensions 为编号到检查依据的对象，每项简述实际检查了什么及来源。not_applicable 是可选的编号到不适用理由的对象。编号取本专项清单各条目开头的 D、F、S、P、T、A 编号，两组不得重叠。按计划逐项自检，不能用“已看过”替代证据。没有外部计划时须覆盖本角色全部编号。
+- agent 填专项角色名。checked_dimensions 为编号到检查依据的对象，每项简述实际检查了什么及来源。not_applicable 是可选的编号到不适用理由的对象。编号取本专项清单各条目开头的 D、F、S、P、T、A 编号，两组不得重叠。按计划逐项自检，不能用“已看过”替代证据。没有外部计划且不拆批时须覆盖本角色全部编号。
+- 同一角色分批时，每批增加 shard_dimensions，填本批分配的完整编号数组。各批编号必须互斥且合计覆盖整个计划。以下状态只针对本批。详见[拆批规则](execution.md)。
 - complete 表示分配项已全部核查或有不适用理由，要求至少一份实际审过的文件和一项已查编号，skipped_scope 为空。存在疑问或能力缺失不等于漏查。
 - partial 表示资料或时间不足等导致漏查，在 skipped_scope 中列出编号、范围及原因。未启动或无响应由主会话记录。缺少证据不能归为不适用。
-- not_applicable 仅适用于整个分支无适用对象，须提供 reason。保留角色必需字段，数组及 checked_dimensions 为空，不附观察或结论。例 `{"agent":"audit-doc-extractor","status":"not_applicable","reason":"本次增量不涉及文档、注释或对外声明","audited_files":[],"skipped_scope":[],"checked_dimensions":{},"claimed_behaviors":[],"comment_hygiene":[]}`。
+- not_applicable 表示本批所有编号都不适用，须提供 reason。audited_files 保留为判断适用性实际读过的文件，若未读文件则为空。可在同名 not_applicable 对象中逐项说明理由，填写时须覆盖本批全部编号。checked_dimensions、skipped_scope 和所有观察、问题、结论数组均为空。例 `{"agent":"audit-doc-extractor","status":"not_applicable","reason":"本次增量不涉及文档、注释或对外声明","audited_files":[],"skipped_scope":[],"checked_dimensions":{},"claimed_behaviors":[],"comment_hygiene":[]}`。
 - audited_files 仅列已读文件，使用目标根相对路径和正斜杠，或主会话发放的从 1 开始的文件编号。所有位置必须使用已读文件的实际路径，行号从 1 开始，end_line 为含末行的闭区间。
 
 ## 记录问题
