@@ -11,7 +11,9 @@ except ImportError:
 
 SCHEMA = json.loads((Path(__file__).resolve().parents[1] / "schemas" /
                      "audit-output.schema.json").read_text(encoding="utf-8"))
-ROLES = [role for branch in SCHEMA["oneOf"] for role in branch["properties"]["agent"]["enum"]]
+DIMENSIONS = {entry["title"]: set(entry["enum"])
+              for entry in SCHEMA["$defs"]["dimension"]["oneOf"]}
+ROLES = list(DIMENSIONS)
 VALIDATOR = Draft202012Validator(SCHEMA)
 
 
@@ -35,13 +37,53 @@ def source(root, name):
     return path
 
 
-def validate(item, root, manifest, counts):
+def validate_plan(plan, expected):
+    if not isinstance(plan, dict) or set(plan) != set(expected):
+        raise ValueError("plan must specify exactly the expected roles")
+    for role, ids in plan.items():
+        if (not isinstance(ids, list) or not ids or not all(isinstance(key, str) for key in ids)
+                or len(ids) != len(set(ids)) or not set(ids) <= DIMENSIONS[role]):
+            raise ValueError("invalid or duplicate dimension for " + role)
+    return {role: set(ids) for role, ids in plan.items()}
+
+
+def check_coverage(item, required):
+    checked = set(item["checked_dimensions"])
+    excluded = set(item.get("not_applicable", {}))
+    if checked & excluded or not (checked | excluded) <= required:
+        raise ValueError("overlapping or unassigned dimensions")
+    if checked and not item["audited_files"]:
+        raise ValueError("checked dimensions require audited files")
+    missing = required - checked - excluded
+    if item["status"] == "complete" and missing:
+        raise ValueError("missing dimensions: " + ", ".join(sorted(missing)))
+    for key in ("findings", "missing_capabilities", "open_questions"):
+        allowed = (required - excluded) if key == "open_questions" else checked
+        if any(entry["dimension"] not in allowed for entry in item.get(key, [])):
+            raise ValueError("uncovered dimension in " + key)
+    if item["status"] == "not_applicable":
+        excluded = required
+        missing = set()
+    return {"checked": sorted(checked), "not_applicable": sorted(excluded),
+            "unchecked": sorted(missing), "questions": len(item.get("open_questions", [])),
+            "gaps": len(item.get("missing_capabilities", []))}
+
+
+def evidence_locations(item):
+    for field in ("findings", "behavior_snapshot", "claimed_behaviors", "comment_hygiene"):
+        for record in item.get(field, []):
+            yield record
+            yield from record.get("related_locations", [])
+
+
+def validate(item, root, manifest, counts, required):
     error = next(VALIDATOR.iter_errors(item), None)
     if error:
         # Do not echo untrusted report contents in diagnostics.
         branch = 1 if item.get("agent") == "audit-doc-extractor" else 0
         detail = next((e for e in error.context if e.schema_path[0] == branch), error)
         raise ValueError("schema: " + detail.json_path + " (" + str(detail.validator) + ")")
+    summary = check_coverage(item, required)
     files = {}
     for entry in item["audited_files"]:
         if isinstance(entry, (int, float)):
@@ -51,21 +93,21 @@ def validate(item, root, manifest, counts):
         if entry in files:
             raise ValueError("duplicate resolved file")
         files[entry] = source(root, entry)
-    for field in ("findings", "behavior_snapshot", "claimed_behaviors", "comment_hygiene"):
-        for record in item.get(field, []):
-            name = record["file"]
-            if name not in files:
-                raise ValueError("evidence outside audited_files")
-            path = files[name]
-            if path not in counts:
-                with path.open("r", encoding="utf-8", errors="replace") as stream:
-                    counts[path] = sum(1 for _ in stream)
-            if not record["line"] <= record.get("end_line", record["line"]) <= counts[path]:
-                raise ValueError("invalid evidence lines")
-    return list(files)
+    for record in evidence_locations(item):
+        name = record["file"]
+        if name not in files:
+            raise ValueError("evidence outside audited_files")
+        path = files[name]
+        if path not in counts:
+            with path.open("r", encoding="utf-8", errors="replace") as stream:
+                counts[path] = sum(1 for _ in stream)
+        if not record["line"] <= record.get("end_line", record["line"]) <= counts[path]:
+            raise ValueError("invalid evidence lines")
+    return list(files), summary
 
 
-def collect(lines, root, expected, manifest):
+def collect(lines, root, expected, manifest, plan=None):
+    required = DIMENSIONS if plan is None else validate_plan(plan, expected)
     accepted, errors, counts, coverage = {}, [], {}, {}
     for number, line in enumerate(lines, 1):
         if not line.strip():
@@ -77,8 +119,8 @@ def collect(lines, root, expected, manifest):
             role = item["agent"]
             if role in accepted:
                 raise ValueError("duplicate role")
-            files = validate(item, root, manifest, counts)
-            accepted[role] = {"status": item["status"], "input_line": number,
+            files, summary = validate(item, root, manifest, counts, required[role])
+            accepted[role] = {**summary, "status": item["status"], "input_line": number,
                               "files": len(files), "skipped": len(item["skipped_scope"])}
             for name in files:
                 coverage.setdefault(name, []).append(role)
@@ -96,7 +138,15 @@ def main():
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--expect", choices=ROLES, nargs="+", required=True)
     parser.add_argument("--manifest", type=Path, help="JSON array of relative paths, IDs start at 1")
+    parser.add_argument("--plan", type=Path, help="trusted JSON mapping each expected role to assigned IDs")
     args = parser.parse_args()
+    plan = None
+    if args.plan:
+        try:
+            plan = json.loads(args.plan.read_text(encoding="utf-8-sig"), object_pairs_hook=no_duplicates)
+            validate_plan(plan, args.expect)
+        except (OSError, ValueError, RecursionError):
+            parser.error("invalid plan: expected roles must map to nonempty arrays of assigned IDs")
     if not args.root.is_dir():
         parser.error("target root must be a directory")
     manifest = []
@@ -109,7 +159,7 @@ def main():
                 or len(set(manifest)) != len(manifest)):
             parser.error("manifest must contain unique path strings")
     sys.stdin.reconfigure(encoding="utf-8-sig")
-    result = collect(sys.stdin, args.root.resolve(), args.expect, manifest)
+    result = collect(sys.stdin, args.root.resolve(), args.expect, manifest, plan)
     print(json.dumps(result, ensure_ascii=True))
     return int(any(result[key] for key in ("errors", "missing", "partial")))
 

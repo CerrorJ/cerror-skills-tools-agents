@@ -21,6 +21,8 @@
 | --- | --- |
 | 任务可靠性 | 外部服务已受理申请，本地却超时了。重试会不会重复提交？ |
 | 工具权限 | 用户只批准了草稿，哪个入口还能直接发送？ |
+| 检索和记忆 | 来源文档已经删除，为什么回答还会引用它？ |
+| 模型与评测 | 备用模型能否正确调用工具？怎样发现升级后任务完成率下降？ |
 | 代码清理 | 哪些模块已经没有入口？哪些文件仍被插件动态加载？ |
 | 注释和文档 | 哪些默认值已经过期？哪些长注释只需保留一句业务约束？ |
 
@@ -33,7 +35,7 @@
 | Codex | `.agents/skills/` | `$agent-engineering-audit Quick 检查 src/jobs 里的废弃文件和重复注释` |
 | Claude Code | `.claude/skills/` | `/agent-engineering-audit Incremental 对比 main，检查重试逻辑` |
 
-默认用 Standard 抽查关键任务。发布前可用 Deep 检查全部适用范围。详见[安装说明与报告示例](./skills/agent-engineering-audit/README.md)。
+默认用 Standard 抽查关键任务。发布前可用 Deep 按 [24 个设计问题](./skills/agent-engineering-audit/references/design.md)核查，分开列出未查项和不适用项。详见[安装说明与报告示例](./skills/agent-engineering-audit/README.md)。
 
 ## Skills
 

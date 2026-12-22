@@ -1,6 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "AuditSubAgentOutput v2",
+  "title": "AuditSubAgentOutput v3",
+  "type": "object",
   "oneOf": [
     {
       "type": "object",
@@ -10,6 +11,7 @@
         "status",
         "audited_files",
         "skipped_scope",
+        "checked_dimensions",
         "behavior_snapshot",
         "findings"
       ],
@@ -25,7 +27,8 @@
         "status": {
           "enum": [
             "complete",
-            "partial"
+            "partial",
+            "not_applicable"
           ]
         },
         "audited_files": {
@@ -50,6 +53,9 @@
             "type": "string",
             "pattern": "\\S"
           }
+        },
+        "checked_dimensions": {
+          "$ref": "#/$defs/coverage"
         },
         "behavior_snapshot": {
           "type": "array",
@@ -62,29 +68,24 @@
           "items": {
             "$ref": "#/$defs/finding"
           }
-        }
-      },
-      "if": {
-        "properties": {
-          "status": {
-            "const": "complete"
+        },
+        "not_applicable": {
+          "$ref": "#/$defs/coverage"
+        },
+        "reason": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "open_questions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/question"
           }
-        }
-      },
-      "then": {
-        "properties": {
-          "audited_files": {
-            "minItems": 1
-          },
-          "skipped_scope": {
-            "maxItems": 0
-          }
-        }
-      },
-      "else": {
-        "properties": {
-          "skipped_scope": {
-            "minItems": 1
+        },
+        "missing_capabilities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/gap"
           }
         }
       }
@@ -97,6 +98,7 @@
         "status",
         "audited_files",
         "skipped_scope",
+        "checked_dimensions",
         "claimed_behaviors",
         "comment_hygiene"
       ],
@@ -109,7 +111,8 @@
         "status": {
           "enum": [
             "complete",
-            "partial"
+            "partial",
+            "not_applicable"
           ]
         },
         "audited_files": {
@@ -135,6 +138,9 @@
             "pattern": "\\S"
           }
         },
+        "checked_dimensions": {
+          "$ref": "#/$defs/coverage"
+        },
         "claimed_behaviors": {
           "type": "array",
           "items": {
@@ -146,8 +152,78 @@
           "items": {
             "$ref": "#/$defs/comment"
           }
+        },
+        "not_applicable": {
+          "$ref": "#/$defs/coverage"
+        },
+        "reason": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "open_questions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/question"
+          }
+        }
+      }
+    }
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "not_applicable"
+          }
         }
       },
+      "then": {
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "behavior_snapshot": {
+            "maxItems": 0
+          },
+          "findings": {
+            "maxItems": 0
+          },
+          "claimed_behaviors": {
+            "maxItems": 0
+          },
+          "comment_hygiene": {
+            "maxItems": 0
+          },
+          "missing_capabilities": {
+            "maxItems": 0
+          },
+          "open_questions": {
+            "maxItems": 0
+          },
+          "audited_files": {
+            "maxItems": 0
+          },
+          "skipped_scope": {
+            "maxItems": 0
+          },
+          "checked_dimensions": {
+            "maxProperties": 0
+          },
+          "not_applicable": {
+            "maxProperties": 0
+          }
+        }
+      },
+      "else": {
+        "not": {
+          "required": [
+            "reason"
+          ]
+        }
+      }
+    },
+    {
       "if": {
         "properties": {
           "status": {
@@ -162,10 +238,22 @@
           },
           "skipped_scope": {
             "maxItems": 0
+          },
+          "checked_dimensions": {
+            "minProperties": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "partial"
           }
         }
       },
-      "else": {
+      "then": {
         "properties": {
           "skipped_scope": {
             "minItems": 1
@@ -175,6 +263,121 @@
     }
   ],
   "$defs": {
+    "dimension": {
+      "oneOf": [
+        {
+          "title": "audit-flow-contract",
+          "enum": [
+            "D02",
+            "D04",
+            "D08",
+            "D10",
+            "D11",
+            "D12",
+            "D19",
+            "F01",
+            "F02",
+            "F03",
+            "F04",
+            "F05"
+          ]
+        },
+        {
+          "title": "audit-security-tools",
+          "enum": [
+            "D05",
+            "D09",
+            "D21",
+            "S01",
+            "S02",
+            "S03",
+            "S04",
+            "S05",
+            "S06",
+            "S07",
+            "S08",
+            "S09",
+            "S10",
+            "S11",
+            "S12"
+          ]
+        },
+        {
+          "title": "audit-perf-state-ops",
+          "enum": [
+            "D06",
+            "D07",
+            "D13",
+            "D14",
+            "D16",
+            "D24",
+            "P01",
+            "P02",
+            "P03",
+            "P04"
+          ]
+        },
+        {
+          "title": "audit-practices-tests",
+          "enum": [
+            "D01",
+            "D03",
+            "D15",
+            "D17",
+            "D18",
+            "D20",
+            "D22",
+            "D23",
+            "T01",
+            "T02"
+          ]
+        },
+        {
+          "title": "audit-doc-extractor",
+          "enum": [
+            "A01",
+            "A02",
+            "A03"
+          ]
+        }
+      ]
+    },
+    "coverage": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/dimension"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "location": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "line"
+      ],
+      "properties": {
+        "file": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "end_line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "context": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
+    },
     "fact": {
       "type": "object",
       "additionalProperties": false,
@@ -208,6 +411,137 @@
           "pattern": "\\S"
         },
         "conditions": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "end_line": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "comment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "line",
+        "end_line",
+        "kind",
+        "reason",
+        "action"
+      ],
+      "properties": {
+        "file": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "end_line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "kind": {
+          "enum": [
+            "stale",
+            "verbose",
+            "redundant",
+            "scaffold",
+            "commented_code",
+            "legacy_marker"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "action": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
+    },
+    "question": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dimension",
+        "question",
+        "verification"
+      ],
+      "properties": {
+        "dimension": {
+          "$ref": "#/$defs/dimension"
+        },
+        "question": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "verification": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
+    },
+    "gap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dimension",
+        "capability",
+        "scope",
+        "evidence",
+        "impact",
+        "verification",
+        "severity",
+        "certainty"
+      ],
+      "properties": {
+        "dimension": {
+          "$ref": "#/$defs/dimension"
+        },
+        "capability": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "scope": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "evidence": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "impact": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "verification": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "severity": {
+          "enum": [
+            "Critical",
+            "Major",
+            "Minor",
+            "Suggestion"
+          ]
+        },
+        "certainty": {
+          "enum": [
+            "Deterministic",
+            "NeedsRuntimeVerification"
+          ]
+        },
+        "counter_evidence": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "fix": {
           "type": "string",
           "pattern": "\\S"
         }
@@ -251,8 +585,7 @@
           ]
         },
         "dimension": {
-          "type": "string",
-          "pattern": "\\S"
+          "$ref": "#/$defs/dimension"
         },
         "title": {
           "type": "string",
@@ -269,48 +602,26 @@
         "fix": {
           "type": "string",
           "pattern": "\\S"
-        }
-      }
-    },
-    "comment": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "file",
-        "line",
-        "end_line",
-        "kind",
-        "reason",
-        "action"
-      ],
-      "properties": {
-        "file": {
-          "type": "string",
-          "pattern": "\\S"
-        },
-        "line": {
-          "type": "integer",
-          "minimum": 1
         },
         "end_line": {
           "type": "integer",
           "minimum": 1
         },
-        "kind": {
-          "enum": [
-            "stale",
-            "verbose",
-            "redundant",
-            "scaffold",
-            "commented_code",
-            "legacy_marker"
-          ]
+        "related_locations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/location"
+          }
         },
-        "reason": {
+        "trigger": {
           "type": "string",
           "pattern": "\\S"
         },
-        "action": {
+        "counter_evidence": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "verification": {
           "type": "string",
           "pattern": "\\S"
         }

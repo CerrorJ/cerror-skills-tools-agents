@@ -28,7 +28,12 @@ class SuiteTests(unittest.TestCase):
 
     def test_documented_results_for_all_roles(self):
         collect.Draft202012Validator.check_schema(collect.SCHEMA)
-        items = [dict(self.code, agent=r) for r in collect.ROLES if r != self.doc["agent"]]
+        items = [self.code]
+        for role in collect.ROLES:
+            if role in (self.code["agent"], self.doc["agent"]):
+                continue
+            items.append(dict(self.code, agent=role, findings=[], not_applicable={},
+                              checked_dimensions={key: "fixture main.ts" for key in collect.DIMENSIONS[role]}))
         result = self.run_reports(*items, self.doc)
         self.assertFalse(result["errors"] or result["missing"])
         self.assertEqual((result["unique_files"], result["overlap_files"]), (2, 1))
@@ -99,7 +104,8 @@ class SuiteTests(unittest.TestCase):
         path.write_text(f'"""{body}"""\nx = """#{body}"""\n# short\n', encoding="utf-8")
         report = comments.scan(self.root, [path, self.root / "README.md"])
         self.assertEqual([item["kind"] for item in report["candidates"]], ["docstring"])
-        self.assertEqual(len(report["skipped"]), 1)
+        self.assertEqual(report["skipped"], [])
+        self.assertEqual(report["warnings"], [])
 
     def test_multiline_comment_cli(self):
         path = self.root / "main.ts"
@@ -118,6 +124,144 @@ class SuiteTests(unittest.TestCase):
             guide = SKILL / "references" / (role + ".md")
             self.assertIn(guide.relative_to(SKILL).as_posix(), entry)
             self.assertIn(role, guide.read_text(encoding="utf-8"))
+
+    def test_global_questions_and_gaps_without_fake_locations(self):
+        self.code.update(
+            open_questions=[dict(dimension="D02", question="是否允许部分交付？", verification="查验收标准")],
+            missing_capabilities=[dict(dimension="F02", capability="响应校验", scope="所有消费端",
+                                       evidence="所有消费者直接使用解析结果", impact="格式漂移",
+                                       verification="检查部署侧适配器", severity="Major",
+                                       certainty="NeedsRuntimeVerification")])
+        result = self.run_reports(self.code, expected=[self.code["agent"]])
+        self.assertEqual(result["errors"], [])
+        summary = result["accepted"][self.code["agent"]]
+        self.assertEqual((summary["gaps"], summary["questions"]), (1, 1))
+        self.code["missing_capabilities"][0]["evidence"] = " "
+        self.assertTrue(self.run_reports(self.code)["errors"])
+
+    def test_not_applicable_requires_reason_and_no_claims(self):
+        for record in (self.code, self.doc):
+            role = record["agent"]
+            empty = {key: [] for key, value in record.items() if isinstance(value, list)}
+            item = dict(empty, agent=role, status="not_applicable", checked_dimensions={})
+            self.assertTrue(self.run_reports(item)["errors"])
+            item["reason"] = "no files in scope"
+            result = self.run_reports(item, expected=[role])
+            self.assertFalse(result["errors"] or result["partial"] or result["missing"])
+            self.assertEqual(result["unique_files"], 0)
+            self.assertTrue(self.run_reports(dict(item, audited_files=["main.ts"]))["errors"])
+            self.assertTrue(self.run_reports(dict(item, reason=" "))["errors"])
+            key = "findings" if record is self.code else "claimed_behaviors"
+            self.assertTrue(self.run_reports(dict(item, **{key: record[key]}))["errors"])
+
+    def test_secondary_locations_checked_against_audited_files(self):
+        record = self.code["findings"][0]
+        location = dict(file="README.md", line=2, end_line=3, context="called from")
+        record.update(related_locations=[location])
+        self.assertTrue(self.run_reports(self.code)["errors"])
+        self.code["audited_files"].append("README.md")
+        self.assertFalse(self.run_reports(self.code)["errors"])
+        location["end_line"] = 4
+        self.assertTrue(self.run_reports(self.code)["errors"])
+        location["end_line"] = 3
+        record["end_line"] = 1
+        self.assertTrue(self.run_reports(self.code)["errors"])
+
+    def test_no_silent_coverage_loss(self):
+        role = self.doc["agent"]
+        del self.doc["checked_dimensions"]["A03"]
+        self.assertTrue(self.run_reports(self.doc)["errors"])
+        self.doc.update(status="partial", skipped_scope=["A03 timed out"])
+        partial = self.run_reports(self.doc)
+        self.assertEqual(partial["accepted"][role]["unchecked"], ["A03"])
+        self.doc["not_applicable"]["A01"] = "conflict"
+        self.assertTrue(self.run_reports(self.doc)["errors"])
+        self.code["findings"][0]["dimension"] = "D10"
+        self.assertTrue(self.run_reports(self.code)["errors"])
+
+    def test_narrow_plan_cli_and_role_mismatch(self):
+        role = self.doc["agent"]
+        plan = self.root / "plan.json"
+        item = dict(self.doc, checked_dimensions={"A03": "READ metadata"}, not_applicable={},
+                    claimed_behaviors=[])
+        cmd = [sys.executable, "-I", "-B", str(SKILL / "scripts/collect.py"),
+               "--root", str(self.root), "--expect", role, "--plan", str(plan)]
+        for ids, code in [(["A03"], 0), (["A03", "A01"], 1), (["D04"], 2), ([], 2)]:
+            plan.write_text(json.dumps({role: ids}), encoding="utf-8")
+            result = subprocess.run(cmd, input=json.dumps(item), capture_output=True,
+                                    encoding="utf-8", timeout=15)
+            self.assertEqual(result.returncode, code, result.stderr)
+
+    def test_design_owners_and_dimension_catalog(self):
+        matrix = (SKILL / "references/design.md").read_text(encoding="utf-8")
+        rows = re.findall(r"^\| (D\d+) [^|]+\| (\S+) \| (\S+) \|", matrix, re.M)
+        self.assertEqual(len(rows), 24)
+        self.assertEqual({key for key, *_ in rows}, {f"D{i:02}" for i in range(1, 25)})
+        owners = dict(re.findall(r"\[([^\]]+)\]\((audit-[\w-]+)\.md\)", matrix))
+        for key, owner, support in rows:
+            self.assertNotEqual(owner, support)
+            self.assertIn(support, owners)
+            self.assertIn(key, collect.DIMENSIONS[owners[owner]])
+        seen = set()
+        for role, keys in collect.DIMENSIONS.items():
+            text = (SKILL / "references" / (role + ".md")).read_text(encoding="utf-8")
+            self.assertEqual(set(re.findall(r"^- ([A-Z]\d\d) ", text, re.M)), keys)
+            self.assertFalse(seen & keys)
+            seen.update(keys)
+
+    def test_js_template_and_unclosed_real_comment(self):
+        path = self.root / "main.ts"
+        path.write_text("const msg = `abc\n/* text\n`;\n" + "// real\n" * 8 + "/* open", encoding="utf-8")
+        report = comments.scan(self.root, [path])
+        self.assertFalse(report["skipped"])
+        self.assertEqual(report["warnings"][0]["line"], 12)
+        candidate, = report["candidates"]
+        self.assertEqual((candidate["line"], candidate["end_line"]), (4, 11))
+
+    def test_new_formats_and_fences(self):
+        for ext, marker in [("yaml", "#"), ("yml", "#"), ("toml", "#"), ("sh", "#"),
+                            ("ps1", "#"), ("sql", "--"), ("md", "")]:
+            path = self.root / ("file." + ext)
+            prefix = "```js\n" + "// skip\n" * 8 + "```\n" if ext == "md" else ""
+            path.write_text(prefix + (marker + " example\n") * 8, encoding="utf-8")
+            report = comments.scan(self.root, [path])
+            self.assertFalse(report["warnings"] or report["skipped"])
+            candidate, = report["candidates"]
+            self.assertEqual(candidate["line"], 11 if ext == "md" else 1)
+
+    def test_mixed_language_thresholds_and_warnings(self):
+        path = self.root / "notes.md"
+        path.write_text("字" * 100 + "\n\n" + ("a" * 60 + "\n\n") * 2 + "字" * 50 + "a" * 150,
+                        encoding="utf-8")
+        other = self.root / "notes.unknown"
+        other.write_text("", encoding="utf-8")
+        report = comments.scan(self.root, [path, other])
+        self.assertEqual([x["units"] for x in report["candidates"]], [300, 300])
+        self.assertEqual(report["warnings"][0]["reason"], "unsupported")
+        self.assertFalse(report["skipped"])
+
+    def test_issue_only_and_not_applicable_cli_exit_zero(self):
+        role = self.code["agent"]
+        cmd = [sys.executable, "-I", "-B", str(SKILL / "scripts/collect.py"),
+               "--root", str(self.root), "--expect", role]
+        self.code["findings"] = []
+        self.code["open_questions"] = [dict(dimension="F02", question="原始单位？", verification="核对接口")]
+        na = dict(agent=role, status="not_applicable", reason="docs-only", audited_files=[],
+                  skipped_scope=[], behavior_snapshot=[], findings=[], checked_dimensions={})
+        for record in [self.code, na]:
+            result = subprocess.run(cmd, input=json.dumps(record), capture_output=True,
+                                    encoding="utf-8", timeout=15)
+            self.assertEqual(result.returncode, 0, result.stdout)
+            self.assertEqual(json.loads(result.stdout)["accepted"][role]["status"], record["status"])
+
+    def test_unknown_format_warning_and_adjustable_limit(self):
+        other = self.root / "file.unknown"
+        other.write_text("unused", encoding="utf-8")
+        cmd = [sys.executable, "-I", "-B", str(SKILL / "scripts/comments.py"), "--min-lines", "2",
+               "--root", str(self.root), "README.md", other.name]
+        result = json.loads(subprocess.check_output(cmd, timeout=10))
+        self.assertEqual(result["warnings"][0]["reason"], "unsupported")
+        self.assertEqual(result["candidates"][0]["end_line"], 3)
 
     def test_local_links(self):
         for file in SKILL.rglob("*.md"):
