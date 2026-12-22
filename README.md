@@ -2,7 +2,7 @@
 
 面向日常 Agent 开发和使用的个人资源目录。每项列出用途和上游来源。
 
-- [Skills](#skills) · 38 个技能和合集，涵盖需求、工程、设计、图表、写作和调研。
+- [Skills](#skills) · 39 个技能和合集，涵盖需求、工程、设计、图表、写作和调研。
 - [Tools](#tools) · 4 个 CLI 或 MCP 工具，用于部署、网页调试、数据库接入和代码清理。
 - [Agents](#agents) · 7 个 Agent 框架、模板、协作协议和插件。
 
@@ -36,6 +36,7 @@
 
 | 名称 | 什么时候用 | 来源 |
 | --- | --- | --- |
+| `agent-audit-orchestrator` | 用 Codex 或 Claude Code 审计 Agent 工程与 Skill 设计，核查执行链路、授权、故障恢复、死代码、无用文件和冗长过期注释。支持增量与全面审计。 | [本仓库 · 安装与使用](./skills/agent-engineering-audit/) |
 | `improve-codebase-architecture` | 代码难理解、难测试或难改动，梳理模块边界并识别可重构的位置。 | [Matt Pocock](https://www.skills.sh/mattpocock/skills/improve-codebase-architecture) |
 | `tdd` | 功能或修复需要明确可观察行为，先写会失败的测试，再实现并重构。 | [Matt Pocock](https://www.skills.sh/mattpocock/skills/tdd) |
 | `addyosmani/agent-skills` | 想要一套覆盖需求、设计、开发、测试、审查与交付的工程技能合集。 | [Addy Osmani](https://github.com/addyosmani/agent-skills) |

@@ -1,0 +1,320 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AuditSubAgentOutput v2",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "agent",
+        "status",
+        "audited_files",
+        "skipped_scope",
+        "behavior_snapshot",
+        "findings"
+      ],
+      "properties": {
+        "agent": {
+          "enum": [
+            "audit-flow-contract",
+            "audit-security-tools",
+            "audit-perf-state-ops",
+            "audit-practices-tests"
+          ]
+        },
+        "status": {
+          "enum": [
+            "complete",
+            "partial"
+          ]
+        },
+        "audited_files": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              {
+                "type": "integer",
+                "minimum": 1
+              }
+            ]
+          },
+          "uniqueItems": true
+        },
+        "skipped_scope": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "behavior_snapshot": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fact"
+          }
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/finding"
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "status": {
+            "const": "complete"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "audited_files": {
+            "minItems": 1
+          },
+          "skipped_scope": {
+            "maxItems": 0
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "skipped_scope": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "agent",
+        "status",
+        "audited_files",
+        "skipped_scope",
+        "claimed_behaviors",
+        "comment_hygiene"
+      ],
+      "properties": {
+        "agent": {
+          "enum": [
+            "audit-doc-extractor"
+          ]
+        },
+        "status": {
+          "enum": [
+            "complete",
+            "partial"
+          ]
+        },
+        "audited_files": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              {
+                "type": "integer",
+                "minimum": 1
+              }
+            ]
+          },
+          "uniqueItems": true
+        },
+        "skipped_scope": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "claimed_behaviors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fact"
+          }
+        },
+        "comment_hygiene": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/comment"
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "status": {
+            "const": "complete"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "audited_files": {
+            "minItems": 1
+          },
+          "skipped_scope": {
+            "maxItems": 0
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "skipped_scope": {
+            "minItems": 1
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "fact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "line",
+        "subject",
+        "property",
+        "value",
+        "conditions"
+      ],
+      "properties": {
+        "file": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "subject": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "property": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "value": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "conditions": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "line",
+        "severity",
+        "certainty",
+        "dimension",
+        "title",
+        "evidence",
+        "impact",
+        "fix"
+      ],
+      "properties": {
+        "file": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "severity": {
+          "enum": [
+            "Critical",
+            "Major",
+            "Minor",
+            "Suggestion"
+          ]
+        },
+        "certainty": {
+          "enum": [
+            "Deterministic",
+            "NeedsRuntimeVerification"
+          ]
+        },
+        "dimension": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "title": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "evidence": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "impact": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "fix": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
+    },
+    "comment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "line",
+        "end_line",
+        "kind",
+        "reason",
+        "action"
+      ],
+      "properties": {
+        "file": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "end_line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "kind": {
+          "enum": [
+            "stale",
+            "verbose",
+            "redundant",
+            "scaffold",
+            "commented_code",
+            "legacy_marker"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "action": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
+    }
+  }
+}
